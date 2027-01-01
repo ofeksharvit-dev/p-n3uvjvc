@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>טופס בקשה</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px; background: #f4f6fb; color: #1a1f2e; line-height: 1.5;
+    font-family: -apple-system, "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif; }
+  main { max-width: 460px; margin: 0 auto; padding: 20px; background: #fff; border: 1px solid #e1e5ef; border-radius: 12px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p { margin: 0 0 16px; color: #4b5563; font-size: 15px; }
+  label { display: block; margin-bottom: 14px; font-weight: 600; font-size: 15px; }
+  input:not([type=checkbox]), textarea, select { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 10px; font: inherit; font-weight: 400;
+    font-size: 16px; color: inherit; background: #fff; border: 1px solid #9aa3b5; border-radius: 8px; }
+  fieldset { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+  legend { padding: 0; font-weight: 600; font-size: 15px; }
+  .when { display: flex; gap: 8px; }
+  .when select { min-width: 0; }
+  .when .day { flex: 1; }
+  .when .time { flex: 0 0 104px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+  .check input { width: 22px; height: 22px; margin: 0; accent-color: #2563eb; }
+  #length { font-weight: 600; color: #1a1f2e; }
+  #length:empty { display: none; }
+  [hidden] { display: none !important; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+  button { width: 100%; min-height: 48px; font: inherit; font-size: 17px; font-weight: 600; color: #fff; background: #2563eb;
+    border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  #error { color: #b91c1c; font-weight: 600; }
+  #error:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <p id="closed" hidden>הלינק לא שלם. כדאי לבקש אותו שוב.</p>
+  <form id="form" novalidate hidden>
+    <h1>טופס בקשה</h1>
+    <p>הבקשה נכנסת לתוקף רק אחרי אישור.</p>
+    <label>שם מלא<input id="name" autocomplete="name" maxlength="60"></label>
+    <label class="check"><input id="whole" type="checkbox">יום שלם או כמה ימים, בלי שעות</label>
+    <fieldset>
+      <legend>מתי זה מתחיל?</legend>
+      <div class="when">
+        <select id="from-day" class="day" aria-label="יום התחלה"></select>
+        <select id="from-time" class="time" aria-label="שעת התחלה"></select>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend id="to-title">מתי זה נגמר?</legend>
+      <div class="when">
+        <select id="to-day" class="day" aria-label="יום סיום"></select>
+        <select id="to-time" class="time" aria-label="שעת סיום"></select>
+      </div>
+    </fieldset>
+    <p id="length" aria-live="polite"></p>
+    <label>סיבה<textarea id="reason" rows="3" maxlength="300"></textarea></label>
+    <p id="error" role="alert"></p>
+    <button id="send">שלח בקשה</button>
+  </form>
+  <div id="done" hidden>
+    <h1 tabindex="-1">הבקשה נשלחה</h1>
+    <p id="summary"></p>
+    <button id="again" type="button">שלח בקשה נוספת</button>
+  </div>
+</main>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var link = location.hash.slice(1).split('.');
+  var valid = link.length === 2 && link[0].length > 20 && link[1].length > 10 && !/[^A-Za-z0-9_-]/.test(link.join(''));
+  $(valid ? 'form' : 'closed').hidden = false;
+  var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  var MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  // שעה 12 בצהריים, כדי שמעבר לשעון קיץ לא יזיז את היום
+  var plus = function (day, n) { var d = new Date(day + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
+  var dayName = function (day) {
+    var d = new Date(day + 'T12:00'), w = d.getDay(), today = iso(new Date());
+    return (day === today ? 'היום, ' : day === plus(today, 1) ? 'מחר, ' : '') + (w === 6 ? '' : 'יום ') + DAYS[w] + ' ' + d.getDate() + '.' + (d.getMonth() + 1);
+  };
+  var option = function (value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
+  var fillDays = function (el, first, count) {
+    var old = el.value, group, month = '';
+    el.textContent = '';
+    el.appendChild(option('', 'בחירת יום'));
+    for (var i = 0; i < count; i++) {
+      var day = plus(first, i), d = new Date(day + 'T12:00'), name = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+      if (name !== month) { month = name; group = document.createElement('optgroup'); group.label = name; el.appendChild(group); }
+      group.appendChild(option(day, dayName(day)));
+    }
+    el.value = old;
+    if (el.selectedIndex < 0) el.value = '';
+  };
+  var fillTimes = function (el, end) {
+    el.appendChild(option('', 'שעה'));
+    for (var m = end ? 30 : 0; m < 1440; m += 30) { var v = pad(Math.floor(m / 60)) + ':' + pad(m % 60); el.appendChild(option(v, v)); }
+    if (end) el.appendChild(option('24:00', '24:00'));
+  };
+  var value = function (which) {
+    var day = $(which + '-day').value, time = $('whole').checked ? (which === 'to' ? '24:00' : '00:00') : $(which + '-time').value;
+    if (!day || !time) return '';
+    return time === '24:00' ? plus(day, 1) + 'T00:00' : day + 'T' + time;
+  };
+  var show = function (which) { return dayName($(which + '-day').value).replace(/^(היום|מחר), /, '') + ($('whole').checked ? '' : ' בשעה ' + $(which + '-time').value); };
+  var length = function (from, to) {
+    var utc = function (v) { return Date.parse(v + ':00Z'); };
+    var half = Math.round((utc(to) - utc(from)) / 18e5), days = Math.floor(half / 48), rest = (half % 48) / 2;
+    var parts = [];
+    if (days) parts.push(days === 1 ? 'יום אחד' : days === 2 ? 'יומיים' : days + ' ימים');
+    if (rest) parts.push(rest === 0.5 ? 'חצי שעה' : (rest < 2 ? 'שעה' : Math.floor(rest) === 2 ? 'שעתיים' : Math.floor(rest) + ' שעות') + (rest % 1 ? ' וחצי' : ''));
+    return parts.join(' ו-').replace('ו-ש', 'וש').replace('ו-ח', 'וח');
+  };
+  var update = function () {
+    var whole = $('whole').checked, first = $('from-day').value;
+    $('from-time').hidden = $('to-time').hidden = whole;
+    $('to-title').textContent = whole ? 'מה היום האחרון?' : 'מתי זה נגמר?';
+    fillDays($('to-day'), first || iso(new Date()), 90);
+    if (first && !$('to-day').value) $('to-day').value = first;
+    var from = value('from'), to = value('to');
+    $('length').textContent = from && to ? (to > from ? 'סך הכול: ' + length(from, to) : 'הסיום צריך להיות אחרי ההתחלה') : '';
+  };
+  fillDays($('from-day'), iso(new Date()), 180);
+  fillTimes($('from-time'), false);
+  fillTimes($('to-time'), true);
+  ['whole', 'from-day', 'from-time', 'to-day', 'to-time'].forEach(function (id) { $(id).addEventListener('change', update); });
+  update();
+  var busy = function (on) { $('send').disabled = on; $('send').textContent = on ? 'שולח...' : 'שלח בקשה'; };
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = { name: $('name').value.trim(), from: value('from'), to: value('to'), reason: $('reason').value.trim() };
+    var error = !d.name ? 'צריך לכתוב שם מלא' : !d.from || !d.to ? ($('whole').checked ? 'צריך לבחור יום התחלה ויום אחרון' : 'צריך לבחור יום ושעה, גם להתחלה וגם לסיום')
+      : d.from >= d.to ? 'הסיום צריך להיות אחרי ההתחלה' : !d.reason ? 'צריך לכתוב סיבה' : '';
+    $('error').textContent = error;
+    if (error) return;
+    busy(true);
+    // בלי עוגיות, כדי שלא ישנה לאילו חשבונות הדפדפן מחובר
+    fetch('https://script.google.com/macros/s/' + link[0] + '/exec', { method: 'POST', credentials: 'omit', body: JSON.stringify({ form: link[1], request: d }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (typeof r.problem !== 'string') throw new Error();
+        busy(false);
+        if (r.problem) { $('error').textContent = r.problem; return; }
+        $('summary').textContent = d.name + ': ' + (d.from.slice(0, 10) === $('to-day').value && $('whole').checked ? show('from') : 'מ' + show('from') + ' עד ' + show('to'));
+        $('form').hidden = true;
+        $('done').hidden = false;
+        $('done').querySelector('h1').focus();
+      })
+      .catch(function () { busy(false); $('error').textContent = 'השליחה לא הצליחה. כדאי לבדוק את האינטרנט ולנסות שוב'; });
+  });
+  $('again').addEventListener('click', function () {
+    ['from-day', 'from-time', 'to-day', 'to-time', 'reason'].forEach(function (id) { $(id).value = ''; });
+    $('whole').checked = false;
+    update();
+    $('done').hidden = true;
+    $('form').hidden = false;
+    $('from-day').focus();
+  });
+</script>
+</body>
+</html>
