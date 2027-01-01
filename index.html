@@ -5,8 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
-<title>טופס בקשה</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>גרונות - טופס בקשה</title>
+<link rel="icon" type="image/png" href="logo.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="גרונות">
+<meta property="og:description" content="טופס בקשה">
+<meta property="og:image" content="https://ofeksharvit-dev.github.io/p-n3uvjvc/logo.png">
+<meta property="og:image:width" content="600">
+<meta property="og:image:height" content="600">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px 16px; background: #f4f6fb; color: #1a1f2e; line-height: 1.5;
@@ -34,6 +41,8 @@
   button:disabled { opacity: .6; cursor: default; }
   #error { color: #b91c1c; font-weight: 600; }
   #error:empty { display: none; }
+  #brand { display: flex; align-items: center; gap: 12px; max-width: 460px; margin: 0 auto 12px; font-size: 26px; font-weight: 700; }
+  #brand img { border-radius: 14px; }
   #timer { --tone: #1d4ed8; --soft: #eff4ff; position: sticky; top: 8px; z-index: 2; max-width: 460px; margin: 0 auto 12px; padding: 12px 20px 14px;
     overflow: hidden; color: var(--tone); background: var(--soft); border: 1px solid currentColor; border-radius: 12px; transition: color .6s, background-color .6s; }
   #timer.soon { --tone: #9a4a05; --soft: #fff6e5; }
@@ -53,6 +62,7 @@
 </style>
 </head>
 <body>
+<div id="brand"><img src="logo.png" alt="" width="60" height="60">גרונות</div>
 <div id="timer" hidden>
   <div class="row"><span id="timer-text" role="status"></span><span id="clock" role="timer" aria-live="off"></span></div>
   <div id="left"></div>
